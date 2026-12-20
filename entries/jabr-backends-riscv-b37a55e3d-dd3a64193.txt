@@ -1,0 +1,82 @@
+entry: jabr-backends riscv at b37a55e3d against framework release dd3a64193
+
+backend repository: https://github.com/zitrono/jabr-backends
+backend folder: riscv
+backend commit: b37a55e3df5a27d330aee8ee40438441054a9713
+backend tag: none
+
+framework release commit: dd3a6419391d65d46fd64b528b0b3a7490d7a912
+framework release image: amd64 sha256:024a39c2daca0150373578d7d3b64b6b8a88cbe1caa5c7863411fa30db5d1063; arm64 sha256:4d31a5cd6f04e2eb084e8c90b5e728e5d5089ac0847eae12bce5194aa3a3e2c3
+framework release manifest sha256: sha256:bdc3ed4de6e45e8cbecbf79fac2fb84eded80e8d478e28e765ca5f3ae065e231
+backend image: index sha256:61b33ad07a7290b52a4a8435383c45442d982b8936f557f4c8ba9d0537b367d7; amd64 sha256:a9141f4493fd2248fcf1fd384615d81f82bcbd8d8cb50a6a0b1be5dbc3ff162a sha256:b8262a7b92b4a32f6e916e39ab45deef63374642376504154b89d60fe009f045; arm64 sha256:2ffb2ffb2822543f667212b10bc652ef379fd0e0649638b08aba9b7aca4afbac sha256:dfe1ceaed5c47607e3843561db3d8eb216339cde8edb4e4210333f397d24ead5
+
+certification run: the backend's own ./check from a clean checkout of the commit, in the backend's image (the release's image with layers added, compared by docker's layer list before the build); exit status 0, 27 s
+build: green (dune build @verify built the theory: 21 .vo files)
+rocqchk: green (rocqchk over each module of the library: "Modules were successfully checked")
+assumptions: the print of the instance side equals the print of the trusted base's axioms; the scope sentence equals expected-scope.txt
+acceptance: the print over the released applications equals expected-accept.txt
+
+printed assumptions of the instance side (assumptions_backend.out):
+    Axioms:
+    PropExtensionality.propositional_extensionality :
+      forall P Q : Prop, P <-> Q -> P = Q
+    FunctionalExtensionality.functional_extensionality_dep :
+      forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+      (forall x : A, f x = g x) -> f = g
+printed assumptions of the trusted base's axioms (allowance_backend.out):
+    Axioms:
+    PropExtensionality.propositional_extensionality :
+      forall P Q : Prop, P <-> Q -> P = Q
+    FunctionalExtensionality.functional_extensionality_dep :
+      forall (A : Type) (B : A -> Type) (f g : forall x : A, B x),
+      (forall x : A, f x = g x) -> f = g
+acceptance print (app_accept.out):
+    The mailbox fits for any image and any arguments (L = M = 2^32 - 1) true
+    The mailbox ports true largest arity 3 answer cells 3
+    The mailbox compiled true valid true instructions 790
+    The mailbox encodings true
+    The mailbox sizes true code bytes 3160 image cells 12 stack words 15
+    The mailbox accepted true
+    The messenger fits for any image and any arguments (L = M = 2^32 - 1) true
+    The messenger ports true largest arity 3 answer cells 3
+    The messenger compiled true valid true instructions 1008
+    The messenger encodings true
+    The messenger sizes true code bytes 4032 image cells 14 stack words 16
+    The messenger accepted true
+    The document review workflow fits for any image and any arguments (L = M = 2^32 - 1) true
+    The document review workflow ports true largest arity 3 answer cells 3
+    The document review workflow compiled true valid true instructions 838
+    The document review workflow encodings true
+    The document review workflow sizes true code bytes 3352 image cells 6 stack words 13
+    The document review workflow accepted true
+
+trusted-base file: riscv/lib/TrustedBase.v
+trusted-base sha256: sha256:78798c81d1e5bda028a588facbb933cdcf787d47db88b9023680cd75bc7fafce
+trusted-base list (the file, verbatim):
+    (* The trusted base of this backend, in one file: what the proof of the RISC-V instance rests on and does not prove. Four things, nothing else:
+       1. the two library axioms of the Stdlib that the bedrock2 compiler's proofs rest on (libraryAxioms; the assumptions check compares the print of the instance side against the print of this list);
+       2. the bedrock2 compiler and the RISC-V semantics, as libraries whose theorems are used;
+       3. the reading of the RISC-V ISA specification that the instance rests on (riscv-coq's run1);
+       4. the processor implements the RISC-V ISA.
+       Rows 2 to 4 are text: a human reads each; no detector exists for them. The framework's own trusted base (the Rocq kernel, the pinned toolchain, the axiom check) is that of the pinned framework release and is not restated here. *)
+    From Stdlib Require Import Strings.String.
+    From Stdlib Require Import Logic.FunctionalExtensionality Logic.PropExtensionality.
+    Local Open Scope string_scope.
+
+    (* an axiom named by a term, so that Print Assumptions of the list prints the axioms the terms rest on *)
+    Inductive AxiomRef : Type := AxTerm : forall {A : Type}, A -> AxiomRef.
+
+    (* the axioms of the Stdlib that the bedrock2 compiler's proofs rely on; no file of this repository states or uses either directly, and of the root statements only the reference root rests on them *)
+    Definition libraryAxioms : list AxiomRef :=
+      cons (AxTerm (@functional_extensionality_dep)) (cons (AxTerm propositional_extensionality) nil).
+
+    (* the rows, each a trusted step that is not proved: the sentence and its detector *)
+    Definition trustedRows : list (string * string) :=
+      ("the bedrock2 compiler and the RISC-V semantics, as libraries whose theorems are used (pins: bedrock2 757f17c608, coqutil 4c399b76, riscv-coq 45dc8dfc, installed in the build image)", "detector: none; a human reads it.") ::
+      ("the bedrock2 compiler's proofs rely on functional_extensionality_dep and propositional_extensionality (libraryAxioms above)", "detector: the assumptions check of this repository, which compares the print of the instance side with the print of libraryAxioms.") ::
+      ("the reading of the RISC-V ISA specification that the proved backend instance rests on is riscv-coq's run1 (library riscv.Platform.Run) over MetricMinimalMMIO with the FE310 external-call specification: the instruction set the lowering targets is the one run1 executes", "detector: none; a human reads run1 against the ISA specification.") ::
+      ("the processor implements the RISC-V ISA", "detector: none; a human reads it.") ::
+      nil.
+
+hardware evidence: none
+owner approval: the line below, added by the owner (`approved: sha256:<hex> by owner on <date>`); none means not approved
