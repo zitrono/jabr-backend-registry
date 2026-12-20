@@ -1,14 +1,14 @@
-# axiom-backend-registry
+# jabr-backend-registry
 
-The registry of certified pairs of the axiom framework: one entry for each pair of a backend commit with a framework release, a text file under `entries/`.
+The registry of certified pairs of the Jabr framework: one entry for each pair of a backend commit with a framework release, a text file under `entries/`.
 
 ## An entry
 
 Printed by the certification run (`certify.py run`), which clones the backend's repository, checks out the commit in a clean directory and runs the backend's own `./check` (its four checks: build, rocqchk, the assumptions print against the trusted base, the acceptance print) in the backend's own image:
 
 - the backend's repository, folder, commit and tag (or none);
-- the framework release: commit, image digest, sha256 of its `manifest.json`;
-- the backend's own image digest (`image.pin` of the backend's folder): the release's image with layers added, which the backend's `./check` compares by docker's layer list before it builds;
+- the framework release: commit, image digest (one for each platform, where the release has several), sha256 of its `manifest.json`;
+- the backend's own image digest, or one for each platform (`image.pin` of the backend's folder): the release's image with layers added, which the backend's `./check` compares by docker's layer list before it builds;
 - the results of the build and of rocqchk, the assumptions check and the acceptance check;
 - the printed assumptions;
 - the sha256 of the trusted-base file, and the list itself (the file, verbatim).

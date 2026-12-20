@@ -2,7 +2,7 @@
 """certify.py: the certification run and the reader of the registry.
 
   certify.py run --repo REPO [--url URL] --commit COMMIT --folder DIR --release RELEASE_DIR [--write]
-      The certification run (the backend's image is the digest in DIR/image.pin; an entry records it beside the release's image). Clones REPO (a URL or a path; URL, if given, is the name printed for it), checks out COMMIT in a clean directory, and runs the backend's own ./check (the four checks of the
+      The certification run (the backend's image is what DIR/image.pin names, one digest or one for each platform; an entry records it beside the release's image). Clones REPO (a URL or a path; URL, if given, is the name printed for it), checks out COMMIT in a clean directory, and runs the backend's own ./check (the four checks of the
       backend's folder DIR) in the backend's own image, which ./check has compared by layers with the release's. Prints the entry: everything the run knows and nothing authored,
       then the two authored lines as the entry begins them (hardware evidence: none unless --hardware TEXT; the last line, the owner-approval line below). With --write the entry is also written to entries/<backend>-<commit9>-<release9>.txt; a file that exists is never overwritten.
       Refuses (exit 2) a backend whose framework.pin is not the digest of RELEASE_DIR's manifest.json, and exits 1 when ./check is red
@@ -34,6 +34,17 @@ def git(*args, cwd=None):
 
 
 def indent(text): return ''.join('    ' + l + '\n' if l.strip() else '\n' for l in text.rstrip('\n').split('\n'))
+
+
+def release_image(manifest):
+    """the release's image as an entry prints it: the one digest, or, for a release with an image per platform, each platform and its digest"""
+    if 'image' in manifest: return manifest['image']
+    return '; '.join('%s %s' % x for x in sorted(manifest['consumer']['images'].items()))
+
+
+def pinned_image(text):
+    """a backend's image.pin as an entry prints it, on one line: the one digest, or the index and each platform's digests"""
+    return '; '.join(l.strip() for l in text.splitlines() if l.strip())
 
 
 def build_entry(info):
@@ -91,7 +102,7 @@ def run(a):
             print('refused: %s/framework.pin is %s, the release %s has the manifest digest %s: not a pair' % (a.folder, have, rel.name, pin), file=sys.stderr); return 2
         img = folder / 'image.pin'
         if not img.is_file(): print('refused: %s/image.pin is missing: a backend names its image by digest' % a.folder, file=sys.stderr); return 2
-        backend_image = img.read_text().strip()
+        backend_image = pinned_image(img.read_text())
         t = time.time()
         p = subprocess.run([str(folder / 'check')], cwd=folder, capture_output=True, text=True, env=dict(os.environ, FRAMEWORK_RELEASES=str(rel.parent)))
         seconds = round(time.time() - t)
@@ -104,7 +115,7 @@ def run(a):
         tb = (folder / TRUSTED_BASE).read_bytes()
         url = a.url or a.repo
         repo_name = url.rstrip('/').removesuffix('.git').split('/')[-1]
-        info = dict(backend=repo_name, folder=a.folder, repo=url, commit=commit, tags=tags, release_commit=manifest['commit'], image=manifest['image'], backend_image=backend_image, pin=pin,
+        info = dict(backend=repo_name, folder=a.folder, repo=url, commit=commit, tags=tags, release_commit=manifest['commit'], image=release_image(manifest), backend_image=backend_image, pin=pin,
                     status=p.returncode, seconds=seconds,
                     build='green (dune build @verify built the theory: %d .vo files)' % len(list(out.glob('*.vo'))),
                     rocqchk='green (rocqchk over each module of the library: "%s")' % last,
@@ -177,6 +188,15 @@ def test():
             self.assertIn('framework release image: sha256:' + '1' * 64, e); self.assertIn('backend image: sha256:' + '2' * 64, e)
             self.assertTrue(e.splitlines()[-1].startswith('owner approval: the line below')); self.assertNotIn('pending', e)
             self.entry('e2.txt', 'sha256:' + 'a' * 64, e.splitlines()[-1]); self.assertEqual(status_of('sha256:' + 'a' * 64, self.d), (None, ['e2.txt']))      # the printed line is no approval
+        def test_one_image(self):
+            d = 'sha256:' + '1' * 64
+            self.assertEqual(release_image({'image': d}), d); self.assertEqual(pinned_image(d + '\n'), d)
+        def test_an_image_for_each_platform(self):
+            a, b, i = ('sha256:' + c * 64 for c in '123')
+            self.assertEqual(release_image({'consumer': {'images': {'arm64': b, 'amd64': a}}}), 'amd64 %s; arm64 %s' % (a, b))
+            self.assertEqual(pinned_image('index %s\namd64 %s\narm64 %s\n' % (i, a, b)), 'index %s; amd64 %s; arm64 %s' % (i, a, b))
+        def test_a_release_that_names_no_image_is_an_error(self):
+            self.assertRaises(KeyError, release_image, {'commit': 'x'})
     r = unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromTestCase(T))
     return 0 if r.wasSuccessful() else 1
 
