@@ -17,6 +17,10 @@ Written by a person: `hardware evidence: ` (who tested, on what, when, where the
 
 An entry is never edited. A new pair is a new entry. A withdrawal is a line added at the end: `withdrawn: <date>; <words>`. `certify.py run --write` refuses to overwrite an entry.
 
+## Where the backends are
+
+Entries up to 2026-12-19 name the repository `https://github.com/zitrono/axiom-backends`, its name when they were written. That address no longer opens. The same commits, with the same ids, are in `https://github.com/zitrono/jabr-backends`.
+
 ## Commands
 
     ./certify.py run --repo REPO [--url URL] --commit COMMIT --folder DIR --release RELEASE_DIR [--hardware TEXT] [--write]
